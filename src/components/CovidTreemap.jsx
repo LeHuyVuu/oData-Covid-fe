@@ -8,17 +8,26 @@ function CovidTreemap({ data }) {
 
   const items = data.value ?? data;
 
-  // 💡 Sort theo Total giảm dần
-  const sortedData = items
-    .map(item => ({
-      x: item.CountryRegion,
-      y: item.Total,
-    }))
-    .sort((a, b) => b.y - a.y);
+  // 👉 Tính tổng để tính phần trăm
+  const totalValue = items.reduce((sum, item) => sum + item.Total, 0);
+
+  // 👉 Tạo dữ liệu đã format và tính % từng nước
+  const processedData = items
+    .map(item => {
+      const percent = ((item.Total / totalValue) * 100).toFixed(2);
+      return {
+        x: item.CountryRegion,        // Tên quốc gia (dùng làm ID)
+        y: item.Total,                // Tổng số ca
+        percent: parseFloat(percent),
+        label: item.CountryRegion,   // Tên hiển thị
+        formattedTotal: item.Total.toLocaleString(), // format số
+      };
+    })
+    .sort((a, b) => b.y - a.y); // Sắp giảm dần
 
   const series = [
     {
-      data: sortedData,
+      data: processedData,
     },
   ];
 
@@ -28,12 +37,26 @@ function CovidTreemap({ data }) {
       height: 450,
     },
     title: {
-      text: 'COVID-19 Confirmed by Country',
+      text: 'COVID-19 Statistics by Country',
       align: 'center',
     },
     tooltip: {
       y: {
-        formatter: (val) => `${val.toLocaleString()}`,
+        formatter: (val, { dataPointIndex, w }) => {
+          const point = w.globals.initialSeries[0].data[dataPointIndex];
+          return `\n${point.formattedTotal} \n${point.percent}%`;
+        },
+      },
+    },
+    dataLabels: {
+      enabled: true,
+      formatter: function (_, { dataPointIndex, w }) {
+        const point = w.globals.initialSeries[0].data[dataPointIndex];
+        return `${point.label}\n${point.formattedTotal}\n${point.percent}%`;
+      },
+      style: {
+        fontSize: '12px',
+        fontWeight: 'bold',
       },
     },
     plotOptions: {
@@ -41,7 +64,7 @@ function CovidTreemap({ data }) {
         enableShades: true,
         shadeIntensity: 0.5,
         distributed: true,
-        useFillColorAsStroke: true,
+        useFillColorAsStroke: false,
       },
     },
     colors: [
